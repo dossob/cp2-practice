@@ -47,6 +47,7 @@ live adds the last 10. The exact rules are in `checkpoint/mark_cp2.py`.
 
 ## Rollback
 
-If a deploy goes wrong, roll it back on the cluster:
+If a deploy goes wrong, revert the commit on a branch and merge the revert into `main`.
+Argo CD then syncs the restored configuration from Git.
 
-    kubectl rollout undo deployment/notes
+    git revert <bad-commit-sha>
