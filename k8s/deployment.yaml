@@ -5,7 +5,7 @@ metadata:
   labels:
     app: notes
 spec:
-  replicas: 1
+  replicas: 2
   strategy:
     type: RollingUpdate
     rollingUpdate:
@@ -40,14 +40,18 @@ spec:
                   name: notes-config
                   key: PORT
             - name: GREETING
-              value: "Salem"
+              valueFrom:
+                configMapKeyRef:
+                  name: notes-config
+                  key: GREETING
             - name: API_KEY
               valueFrom:
                 secretKeyRef:
                   name: app-secret
                   key: API_KEY
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /healthz
               port: http
             periodSeconds: 5
             failureThreshold: 3

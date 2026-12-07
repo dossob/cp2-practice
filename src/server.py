@@ -39,7 +39,6 @@ class Handler(BaseHTTPRequestHandler):
             code, body, ctype = 200, str(len(NOTES)).encode(), "text/plain"
         elif self.path == "/metrics":
             code, body, ctype = 200, generate_latest() + BUILD_INFO, CONTENT_TYPE_LATEST
-            REQUESTS.labels("GET", "/metrics", "200").inc()
         else:
             code, body, ctype = 404, b"not found", "text/plain"
         self.send_response(code)
@@ -49,6 +48,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
         seconds = time.perf_counter() - start
         route = self.path if self.path in ROUTES else "unmatched"
+        REQUESTS.labels("GET", route, str(code)).inc()
         DURATION.labels("GET", route).observe(seconds)
         print(json.dumps({"level": "info", "msg": "request", "method": "GET", "route": route,
                           "status": code, "duration_s": round(seconds, 4)}), flush=True)
