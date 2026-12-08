@@ -1,0 +1,11 @@
+# Keep these out of the build context (Week 5).
+.git
+.github
+.env
+**/__pycache__
+*.pyc
+argocd/
+checkpoint/
+dashboards/
+infra/
+k8s/

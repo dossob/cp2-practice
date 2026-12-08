@@ -1,0 +1,79 @@
+# Checkpoint 2 checks. Every push, to any branch, runs them: about a minute.
+# Each check step runs checkpoint/mark_cp2.py for one block. Its rules come from the
+# course's own markers (mark_m4.py, mark_m5.py, check_iac.py and mark_m6.py) and from what
+# a real cluster checks.
+name: Checks
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the GitOps rules read the branches and the history
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install the checkers
+        run: python3 -m pip install --quiet pyyaml==6.0.3 kubernetes-validate==1.36.0 prometheus-client==0.26.0
+
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: "1.16.4"
+          terraform_wrapper: false
+
+      - name: Install promtool
+        env:
+          PROM_VERSION: "3.13.3"
+          PROM_SHA256: b349c732d8a853e657d0e7ae1bbad4d11b586615fb65fdc59d896b9f869c001e
+        run: |
+          cd "$RUNNER_TEMP"
+          dir="prometheus-${PROM_VERSION}.linux-amd64"
+          curl -fsSLO "https://github.com/prometheus/prometheus/releases/download/v${PROM_VERSION}/${dir}.tar.gz"
+          echo "${PROM_SHA256}  ${dir}.tar.gz" | sha256sum -c -
+          tar -xzf "${dir}.tar.gz" "${dir}/promtool"
+          sudo install -m 0755 "${dir}/promtool" /usr/local/bin/promtool
+
+      - name: Deployment checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block deployment
+
+      - name: Service and probe checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block services
+
+      - name: Configuration checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block config
+
+      - name: GitOps checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block gitops
+
+      - name: Terraform checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block terraform
+
+      - name: Observability checks
+        if: ${{ !cancelled() }}
+        run: python3 checkpoint/mark_cp2.py --block observability

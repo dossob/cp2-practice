@@ -1,0 +1,2 @@
+# The notes service needs one package: the Prometheus client library (Week 12).
+prometheus-client==0.26.0
